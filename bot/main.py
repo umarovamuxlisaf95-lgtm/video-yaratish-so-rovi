@@ -61,7 +61,9 @@ def ask_gemini(text):
         with urllib.request.urlopen(req, timeout=60) as r:
             data = json.loads(r.read().decode())
         return data["candidates"][0]["content"]["parts"][0]["text"]
-    except Exception:
+    except Exception as exc:
+        # Хатони логга ёзамиз (калитсиз), акс ҳолда сабабини билиб бўлмайди.
+        print("gemini хато:", exc, flush=True)
         return "Ҳозир жавоб бера олмайман. Кейинроқ уриниб кўринг."
 
 
