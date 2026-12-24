@@ -17,6 +17,8 @@ import urllib.request
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
 API = f"https://api.telegram.org/bot{TOKEN}"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+TELEGRAM_MAX_LEN = 4096
 
 LESSONS = {
     1: "Дарс 1: Ишонч қандай қурилади. Савол беринг, жавобини тингланг.",
@@ -43,7 +45,7 @@ def ask_gemini(text):
         return "Саволингиз қабул қилинди. AI жавоб ҳали уланмаган."
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.0-flash:generateContent?key={GEMINI_KEY}"
+        f"{GEMINI_MODEL}:generateContent"
     )
     body = json.dumps({
         "contents": [{"parts": [{"text": (
@@ -51,7 +53,10 @@ def ask_gemini(text):
             "бермайсан. Қисқа, аниқ, ўзбек тилида жавоб бер.\n\nСавол: " + text
         )}]}]
     }).encode()
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI_KEY,
+    })
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             data = json.loads(r.read().decode())
@@ -73,6 +78,8 @@ def handle(message):
         reply = ask_gemini(text)
     else:
         return
+    if len(reply) > TELEGRAM_MAX_LEN:
+        reply = reply[:TELEGRAM_MAX_LEN - 1] + "…"
     call("sendMessage", {"chat_id": chat_id, "text": reply})
 
 
@@ -86,7 +93,10 @@ def main():
             for upd in resp.get("result", []):
                 offset = upd["update_id"] + 1
                 if "message" in upd:
-                    handle(upd["message"])
+                    try:
+                        handle(upd["message"])
+                    except Exception as exc:  # битта хабар хатоси бошқаларни тўхтатмасин
+                        print("хабар хатоси:", exc)
         except Exception as exc:  # тармоқ хатоси бўлса, давом этамиз
             print("хато:", exc)
             time.sleep(5)
